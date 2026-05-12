@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WALKMAN WM-22 — Digital Replica</title>
+
+<link rel="apple-touch-icon" href="https://iulrmdueredeobgpkffl.supabase.co/storage/v1/object/public/musica/icone.png">
+<link rel="icon"             href="https://iulrmdueredeobgpkffl.supabase.co/storage/v1/object/public/musica/icone.png">
+<meta name="apple-mobile-web-app-capable"          content="yes">
+<meta name="mobile-web-app-capable"                content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link  href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   RESET & TOKENS
+═══════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --blue-accent:  #3a6ea5;
+  --blue-light:   #5a8ec5;
+  --blue-dark:    #1a3a60;
+  --chassis-dark: #7a7f8e;
+  --lcd-bg:       #2a3010;
+  --lcd-text:     #8ab820;
+  --lcd-glow:     #b8e040;
+  --tape-window:  rgba(40,60,80,0.85);
+  --screw:        #b0b5be;
+
+  /* Transition for orientation switch */
+  --orient-transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;           /* NO scroll in any orientation */
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 40% 30%, #1a2535 0%, #0a0f1a 60%, #050810 100%);
+  font-family: 'Share Tech Mono', monospace;
+}
+
+/* Ambient glow */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse 60% 60% at 50% 45%, rgba(58,110,165,0.13) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   WALKMAN SHELL
+   Portrait  → single column, max 340 px wide
+   Landscape → CSS Grid, two columns
+═══════════════════════════════════════════════════════════════ */
+.walkman {
+  position: relative;
+  border-radius: 22px 22px 28px 28px;
+  background: linear-gradient(170deg,
+    #d8dde6 0%,  #c2c7d2 15%, #adb2bf 40%,
+    #9ea3b0 60%, #8a8f9c 80%, #7a7f8e 100%);
+  box-shadow:
+    0  2px 0 #e8ecf0 inset,
+    0 -2px 0 #6a6f7e inset,
+     2px 0 0 #d0d5de inset,
+    -2px 0 0 #8a8f9c inset,
+    0 20px 60px rgba(0,0,0,0.7),
+    0  8px 20px rgba(0,0,0,0.5);
+  user-select: none;
+
+  /* ── Portrait defaults ── */
+  width: min(340px, 96vw);
+  padding: 18px 18px 22px;
+  display: block;               /* single-column flow */
+
+  transition:
+    border-radius var(--orient-transition),
+    padding       var(--orient-transition);
+}
+
+/* Top blue stripe */
+.walkman::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 18px; right: 18px; height: 6px;
+  background: linear-gradient(90deg,
+    var(--blue-dark), var(--blue-accent), var(--blue-light),
+    var(--blue-accent), var(--blue-dark));
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 2px 8px rgba(58,110,165,0.6);
+}
+
+/* ── Screws ── */
+.screw {
+  position: absolute;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d8dde6, var(--screw) 50%, #8a8f9c);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.3);
+  z-index: 10;
+}
+.screw::after {
+  content: '';
+  position: absolute; top: 50%; left: 50%;
+  width: 6px; height: 1px;
+  background: rgba(0,0,0,0.4);
+  transform: translate(-50%,-50%) rotate(45deg);
+}
+.screw.tl { top: 10px; left: 10px; }
+.screw.tr { top: 10px; right: 10px; }
+.screw.bl { bottom: 14px; left: 10px; }
+.screw.br { bottom: 14px; right: 10px; }
+
+/* ── Brand ── */
+.brand {
+  text-align: center;
+  margin-bottom: 10px;
+  margin-top: 4px;
+  transition: margin var(--orient-transition);
+}
+.brand-name {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900; font-size: 11px;
+  letter-spacing: 6px; color: var(--blue-dark);
+  text-shadow: 0 1px 0 rgba(255,255,255,0.4);
+}
+.brand-model { font-size: 7px; letter-spacing: 3px; color: var(--chassis-dark); margin-top: 1px; }
+
+/* ── LCD ── */
+.lcd-panel {
+  background: linear-gradient(135deg, #1e2808 0%, var(--lcd-bg) 40%, #1a2006 100%);
+  border-radius: 6px;
+  padding: 6px 10px 5px;
+  margin-bottom: 12px;
+  border: 1px solid #111;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.6) inset, 0 1px 0 rgba(255,255,255,0.1);
+  position: relative; overflow: hidden;
+  transition: margin var(--orient-transition);
+}
+.lcd-panel::before {
+  content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg,
+    transparent, transparent 2px,
+    rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+  pointer-events: none; border-radius: 6px;
+}
+.lcd-label { font-size: 7px; letter-spacing: 2px; color: rgba(138,184,32,0.5); margin-bottom: 2px; text-transform: uppercase; }
+.lcd-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px; color: var(--lcd-text);
+  text-shadow: 0 0 6px var(--lcd-glow), 0 0 12px rgba(184,232,64,0.3);
+  white-space: nowrap; overflow: hidden; width: 100%;
+}
+.lcd-text.scrolling span {
+  display: inline-block;
+  padding-left: 100%;
+  animation: lcd-scroll 8s linear infinite;
+}
+@keyframes lcd-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+.lcd-status { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; }
+.lcd-mode { font-size: 8px; color: rgba(138,184,32,0.7); letter-spacing: 1px; }
+.lcd-time { font-size: 10px; color: var(--lcd-text); text-shadow: 0 0 4px var(--lcd-glow); }
+
+/* ── Tape window ── */
+.tape-window-frame {
+  background: linear-gradient(135deg, #8a8f9c, #b0b5be 30%, #9a9fac 60%, #7a7f8e);
+  border-radius: 14px; padding: 6px;
+  margin-bottom: 14px;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.5) inset, 0 1px 0 rgba(255,255,255,0.3);
+  transition: margin var(--orient-transition);
+}
+.tape-window {
+  background: var(--tape-window);
+  border-radius: 10px; height: 120px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.8) inset;
+  border: 1px solid rgba(0,0,0,0.4);
+  transition: height var(--orient-transition);
+}
+/* Glass sheen */
+.tape-window::before {
+  content: '';
+  position: absolute; top: 6px; left: 10%; width: 80%; height: 28%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.08), transparent);
+  border-radius: 50%; pointer-events: none; z-index: 10;
+}
+.cassette {
+  width: 260px; height: 100px;
+  background: linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 50%, #222 100%);
+  border-radius: 8px; position: relative;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.8);
+  display: flex; align-items: center; justify-content: center;
+}
+.cassette-label {
+  position: absolute; top: 10px; left: 20px; right: 20px; height: 38px;
+  background: linear-gradient(135deg, #1a3a60, #2a5a90, #1a3a60);
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; transition: background 0.4s ease;
+}
+.cassette-label-text {
+  font-size: 6px; letter-spacing: 1px;
+  color: rgba(255,255,255,0.45); font-family: 'Orbitron', sans-serif;
+  text-align: center; padding: 2px 4px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ── Reels ── */
+.reels {
+  position: absolute; bottom: 12px; left: 0; right: 0;
+  display: flex; justify-content: space-around; align-items: center; padding: 0 30px;
+}
+.reel {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #555, #222 60%, #111);
+  position: relative;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.8), 0 0 0 2px #333, 0 0 0 3px #111;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* @keyframes rotate — named exactly as spec requires */
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Spokes */
+.reel::before {
+  content: ''; position: absolute; inset: 6px; border-radius: 50%;
+  background: conic-gradient(
+    #444 0deg, #555 30deg, #333 60deg,
+    #444 90deg, #555 120deg, #333 150deg,
+    #444 180deg, #555 210deg, #333 240deg,
+    #444 270deg, #555 300deg, #333 330deg, #444 360deg);
+}
+/* Hub — uses transform-origin: center so it spins on its own axis */
+.reel::after {
+  content: ''; position: absolute;
+  width: 14px; height: 14px; border-radius: 50%;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  transform-origin: center center;              /* ← explicit */
+  background: radial-gradient(circle at 35% 30%, #888, #444 50%, #222);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.8);
+}
+
+/* .playing activates @keyframes rotate with transform-origin: center */
+.reel.playing {
+  animation: rotate 1.8s linear infinite;
+  transform-origin: center center;              /* ← explicit */
+}
+.reel.playing-slow {
+  animation: rotate 2.8s linear infinite;
+  transform-origin: center center;
+}
+
+.tape-strip {
+  position: absolute; bottom: 26px;
+  left: 50%; transform: translateX(-50%);
+  width: 80px; height: 4px;
+  background: linear-gradient(180deg, #222, #1a1a1a);
+  border-top: 1px solid #333; border-bottom: 1px solid #111;
+}
+.tape-strip::before, .tape-strip::after {
+  content: ''; position: absolute;
+  bottom: -1px; width: 20px; height: 8px; background: #1a1a1a;
+}
+.tape-strip::before { left: -2px;  border-radius: 0 0 0 50%; }
+.tape-strip::after  { right: -2px; border-radius: 0 0 50% 0; }
+
+/* ── Sync Tape / Insert button ── */
+.insert-tape {
+  width: 100%;
+  background: linear-gradient(180deg, #2a4a6a 0%, #1a3a5a 50%, #0a2a4a 100%);
+  border: none; border-radius: 6px;
+  padding: 9px 14px; cursor: pointer;
+  color: rgba(255,255,255,0.9);
+  font-family: 'Orbitron', sans-serif; font-size: 8px; font-weight: 700;
+  letter-spacing: 3px; text-transform: uppercase;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  box-shadow:
+    0 -1px 0 rgba(120,180,255,0.3) inset,
+    0  1px 0 rgba(0,0,0,0.3) inset,
+    0  4px 0 #050f1e,
+    0  5px 4px rgba(0,0,0,0.4);
+  transition: all 0.08s ease;
+  margin-bottom: 12px;
+  position: relative; overflow: hidden;
+}
+.insert-tape::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent);
+}
+.insert-tape:active {
+  transform: translateY(3px);
+  box-shadow: 0 -1px 0 rgba(120,180,255,0.2) inset, 0 1px 0 rgba(0,0,0,0.3) inset, 0 1px 0 #050f1e;
+}
+
+/* ── Transport controls ── */
+.controls {
+  display: flex; gap: 8px; justify-content: center;
+  margin-bottom: 14px;
+  transition: gap var(--orient-transition);
+}
+.btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer; border: none; background: none; padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-body {
+  width: 54px; height: 38px;
+  border-radius: 6px 6px 4px 4px;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  cursor: pointer;
+}
+.btn-body.silver {
+  background: linear-gradient(180deg, #c8cdd6 0%, #b0b5c0 40%, #9a9fac 100%);
+  box-shadow: 0 -1px 0 rgba(255,255,255,0.6) inset, 0 1px 0 rgba(0,0,0,0.2) inset,
+              0 5px 0 #6a6f7e, 0 6px 3px rgba(0,0,0,0.4);
+}
+.btn-body.orange {
+  background: linear-gradient(180deg, #f07830 0%, #e06018 40%, #c04a08 100%);
+  box-shadow: 0 -1px 0 rgba(255,160,80,0.6) inset, 0 1px 0 rgba(0,0,0,0.3) inset,
+              0 5px 0 #903010, 0 6px 3px rgba(0,0,0,0.4);
+}
+.btn-body.blue {
+  background: linear-gradient(180deg, #5a8ec5 0%, #3a6ea5 40%, #1a4e85 100%);
+  box-shadow: 0 -1px 0 rgba(120,180,255,0.4) inset, 0 1px 0 rgba(0,0,0,0.3) inset,
+              0 5px 0 #0a2e65, 0 6px 3px rgba(0,0,0,0.4);
+}
+.btn:active .btn-body.silver { transform: translateY(4px); box-shadow: 0 -1px 0 rgba(255,255,255,0.4) inset, 0 1px 0 rgba(0,0,0,0.3) inset, 0 1px 0 #6a6f7e; }
+.btn:active .btn-body.orange { transform: translateY(4px); box-shadow: 0 -1px 0 rgba(255,160,80,0.4) inset, 0 1px 0 rgba(0,0,0,0.3) inset, 0 1px 0 #903010; }
+.btn:active .btn-body.blue   { transform: translateY(4px); box-shadow: 0 -1px 0 rgba(120,180,255,0.3) inset, 0 1px 0 rgba(0,0,0,0.3) inset, 0 1px 0 #0a2e65; }
+.btn-icon  { font-size: 16px; color: rgba(255,255,255,0.9); text-shadow: 0 1px 2px rgba(0,0,0,0.5); line-height: 1; pointer-events: none; }
+.btn-label { font-size: 7px; letter-spacing: 1.5px; color: var(--chassis-dark); text-transform: uppercase; }
+
+/* ── Sliders ── */
+.sliders-row { display: flex; flex-direction: column; gap: 6px; }
+.slider-row  { display: flex; align-items: center; gap: 8px; }
+.slider-label { font-size: 7px; letter-spacing: 1.5px; color: var(--chassis-dark); text-transform: uppercase; width: 40px; flex-shrink: 0; }
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  flex: 1; height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, #5a8ec5 var(--val,0%), #4a4f5e var(--val,0%));
+  outline: none; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.5) inset;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d8dde6, #a0a5b0);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.5), 0 0 0 2px rgba(0,0,0,0.3);
+  cursor: pointer; transition: transform 0.1s;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.slider-val { font-size: 8px; color: var(--lcd-text); text-shadow: 0 0 4px var(--lcd-glow); width: 28px; text-align: right; flex-shrink: 0; }
+
+/* ── Bottom edge ── */
+.bottom-edge {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 14px; padding: 0 4px;
+  transition: margin var(--orient-transition);
+}
+.headphone-jack {
+  width: 20px; height: 8px; background: #111; border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.8) inset, 0 1px 0 rgba(255,255,255,0.1);
+  position: relative;
+}
+.headphone-jack::after { content: '🎧'; position: absolute; left: 22px; top: -4px; font-size: 10px; color: rgba(255,255,255,0.25); }
+.model-tag { font-size: 7px; letter-spacing: 2px; color: rgba(255,255,255,0.18); font-family: 'Orbitron', sans-serif; }
+.led {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #2a2a2a; box-shadow: 0 1px 2px rgba(0,0,0,0.5) inset; transition: all 0.3s ease;
+}
+.led.active {
+  background: radial-gradient(circle at 40% 30%, #ff4040, #cc0000);
+  box-shadow: 0 0 6px #ff2020, 0 0 14px rgba(255,0,0,0.4);
+  animation: led-pulse 1.5s ease-in-out infinite;
+}
+@keyframes led-pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.45; } }
+
+/* ════════════════════════════════════════════════════════════════
+   LANDSCAPE MODE
+   Uses CSS Grid to split the device body into two columns.
+   A scale() wrapper shrinks the whole chassis to fit 100dvh.
+════════════════════════════════════════════════════════════════ */
+@media (orientation: landscape) {
+
+  body { overflow: hidden; }
+
+  /* Scale container — keeps the full chassis visible with no scroll */
+  .scale-wrap {
+    /* The inner width of the chassis in landscape is ~560 px.
+       We shrink it so it never exceeds the viewport height (which
+       becomes the limiting axis when rotated). */
+    transform: scale(var(--ls-scale, 1));
+    transform-origin: center center;
+    transition: transform var(--orient-transition);
+  }
+
+  .walkman {
+    /* Two-column grid inside the chassis */
+    width: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    column-gap: 16px;
+    padding: 14px 20px 16px;
+    border-radius: 28px;
+    max-width: none;
+
+    /* Inline size driven by scale wrapper, not capped */
+    min-width: 520px;
+    max-width: 600px;
+  }
+
+  /* ── Column 1: brand + lcd + tape ── */
+  .brand           { grid-column: 1; grid-row: 1; margin-bottom: 8px; }
+  .lcd-panel       { grid-column: 1; grid-row: 2; margin-bottom: 8px; }
+  .tape-window-frame { grid-column: 1; grid-row: 3; margin-bottom: 0; }
+
+  /* ── Column 2: insert + controls + sliders + bottom ── */
+  .insert-tape   { grid-column: 2; grid-row: 1; margin-bottom: 8px; align-self: end; }
+  .controls      { grid-column: 2; grid-row: 2; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+  .sliders-row   { grid-column: 2; grid-row: 3; align-self: start; }
+  .bottom-edge   { grid-column: 2; grid-row: 4; margin-top: 10px; }
+
+  /* Compact the tape window slightly in landscape */
+  .tape-window   { height: 100px; }
+
+  /* Screws stay pinned to chassis corners */
+  .screw.tl { top: 8px;  left: 8px; }
+  .screw.tr { top: 8px;  right: 8px; }
+  .screw.bl { bottom: 8px; left: 8px; }
+  .screw.br { bottom: 8px; right: 8px; }
+
+  /* Tighten spacings in landscape */
+  .brand-name  { font-size: 10px; letter-spacing: 5px; }
+  .brand-model { font-size: 6px; }
+  .btn-body    { width: 48px; height: 34px; }
+  .btn-icon    { font-size: 14px; }
+  .controls    { gap: 6px; }
+}
+</style>
+</head>
+<body>
+
+<!-- scale-wrap handles transform:scale() for landscape fit -->
+<div class="scale-wrap" id="scaleWrap">
+  <div class="walkman">
+    <div class="screw tl"></div>
+    <div class="screw tr"></div>
+    <div class="screw bl"></div>
+    <div class="screw br"></div>
+
+    <!-- ── Col 1, Row 1 ── -->
+    <div class="brand">
+      <div class="brand-name">Walkman</div>
+      <div class="brand-model">STEREO CASSETTE PLAYER · WM-22</div>
+    </div>
+
+    <!-- ── Col 1, Row 2 ── -->
+    <div class="lcd-panel">
+      <div class="lcd-label">◈ NOW PLAYING</div>
+      <div class="lcd-text" id="lcdText">
+        <span id="lcdSpan">--- CONNECTING ---</span>
+      </div>
+      <div class="lcd-status">
+        <div class="lcd-mode" id="lcdMode">■ WAIT</div>
+        <div class="lcd-time" id="lcdTime">00:00</div>
+      </div>
+    </div>
+
+    <!-- ── Col 1, Row 3 ── -->
+    <div class="tape-window-frame">
+      <div class="tape-window">
+        <div class="cassette">
+          <div class="cassette-label">
+            <div class="cassette-label-text" id="cassetteLabel">LOADING...</div>
+          </div>
+          <div class="reels">
+            <div class="reel" id="reelLeft"></div>
+            <div class="tape-strip"></div>
+            <div class="reel" id="reelRight"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Col 2, Row 1 ── -->
+    <button class="insert-tape" onclick="loadFromSupabase()">
+      ⟳ SYNC CLOUD TAPE
+    </button>
+
+    <!-- ── Col 2, Row 2 ── -->
+    <div class="controls">
+      <button class="btn" onclick="prevTrack()">
+        <div class="btn-body silver"><span class="btn-icon">⏮</span></div>
+        <span class="btn-label">PREV</span>
+      </button>
+      <button class="btn" onclick="togglePlay()">
+        <div class="btn-body orange"><span class="btn-icon" id="playIcon">▶</span></div>
+        <span class="btn-label">PLAY</span>
+      </button>
+      <button class="btn" onclick="stopAudio()">
+        <div class="btn-body silver"><span class="btn-icon">■</span></div>
+        <span class="btn-label">STOP</span>
+      </button>
+      <button class="btn" onclick="nextTrack()">
+        <div class="btn-body silver"><span class="btn-icon">⏭</span></div>
+        <span class="btn-label">NEXT</span>
+      </button>
+      <button class="btn">
+        <div class="btn-body blue"><span class="btn-icon" id="volIcon">🔊</span></div>
+        <span class="btn-label">VOL</span>
+      </button>
+    </div>
+
+    <!-- ── Col 2, Row 3 ── -->
+    <div class="sliders-row">
+      <div class="slider-row">
+        <span class="slider-label">PROG</span>
+        <input type="range" id="progressBar" min="0" max="100" value="0"
+          oninput="seekAudio(this.value)" style="--val:0%">
+        <span class="slider-val" id="progressVal">0%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">VOL</span>
+        <input type="range" id="volumeBar" min="0" max="100" value="80"
+          oninput="setVolume(this.value)" style="--val:80%">
+        <span class="slider-val" id="volumeVal">80</span>
+      </div>
+    </div>
+
+    <!-- ── Col 2, Row 4 ── -->
+    <div class="bottom-edge">
+      <div class="headphone-jack"></div>
+      <div class="model-tag">SERIAL NO. WM-22X</div>
+      <div class="led" id="led"></div>
+    </div>
+
+  </div><!-- /.walkman -->
+</div><!-- /.scale-wrap -->
+
+<audio id="audioPlayer"></audio>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   SUPABASE
+═══════════════════════════════════════════════════════════════ */
+const SUPA_URL = 'https://iulrmdueredeobgpkffl.supabase.co';
+const SUPA_KEY = 'sb_publishable_SzGj4X74F9WGsDaeuGc0kA_uIzTNHUU';
+const sb       = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+/* ═══════════════════════════════════════════════════════════════
+   DOM refs
+═══════════════════════════════════════════════════════════════ */
+const audio       = document.getElementById('audioPlayer');
+const lcdText     = document.getElementById('lcdText');
+const lcdSpan     = document.getElementById('lcdSpan');
+const lcdMode     = document.getElementById('lcdMode');
+const lcdTime     = document.getElementById('lcdTime');
+const reelLeft    = document.getElementById('reelLeft');
+const reelRight   = document.getElementById('reelRight');
+const progressBar = document.getElementById('progressBar');
+const progressVal = document.getElementById('progressVal');
+const volumeBar   = document.getElementById('volumeBar');
+const volumeVal   = document.getElementById('volumeVal');
+const playIcon    = document.getElementById('playIcon');
+const led         = document.getElementById('led');
+const cassetteLabel = document.getElementById('cassetteLabel');
+const scaleWrap   = document.getElementById('scaleWrap');
+
+/* ═══════════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════════ */
+let isPlaying    = false;
+let playlist     = [];
+let currentIndex = 0;
+
+/* ═══════════════════════════════════════════════════════════════
+   SCALE LOGIC
+   In landscape we measure the available viewport height and scale
+   .scale-wrap so the chassis fits without any scroll.
+═══════════════════════════════════════════════════════════════ */
+function applyScale() {
+  const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+
+  if (!isLandscape) {
+    scaleWrap.style.transform = '';
+    return;
+  }
+
+  // Give the DOM a tick to apply grid layout first
+  requestAnimationFrame(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const boxW = scaleWrap.offsetWidth;
+    const boxH = scaleWrap.offsetHeight;
+
+    // Fit entirely in viewport with 8 px breathing room on each axis
+    const scaleX = (vw - 16) / boxW;
+    const scaleY = (vh - 16) / boxH;
+    const scale  = Math.min(scaleX, scaleY, 1); // never upscale
+
+    scaleWrap.style.transform = `scale(${scale})`;
+    scaleWrap.style.transformOrigin = 'center center';
+  });
+}
+
+window.addEventListener('resize',            applyScale);
+window.addEventListener('orientationchange', () => setTimeout(applyScale, 120));
+window.addEventListener('load',              applyScale);
+
+/* ═══════════════════════════════════════════════════════════════
+   SUPABASE — fetch tracks
+═══════════════════════════════════════════════════════════════ */
+async function loadFromSupabase() {
+  lcdSpan.textContent = 'CONNECTING...';
+  lcdText.classList.remove('scrolling');
+  lcdMode.textContent = '● WAIT';
+
+  try {
+    const { data, error } = await sb.from('tracks').select('*');
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      playlist = data;
+      prepareTrack(0);
+      lcdMode.textContent = '● READY';
+    } else {
+      lcdSpan.textContent = 'NO TRACKS FOUND';
+      lcdMode.textContent = '■ EMPTY';
+    }
+  } catch (err) {
+    console.error(err);
+    lcdSpan.textContent = 'DB ERROR';
+    lcdMode.textContent = '✕ FAIL';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PLAYER — track management
+═══════════════════════════════════════════════════════════════ */
+function prepareTrack(index, andPlay = false) {
+  currentIndex      = index;
+  const track       = playlist[index];
+  audio.src         = track.url;
+  const title       = (track.title || 'UNKNOWN').toUpperCase();
+  lcdSpan.textContent = title;
+  cassetteLabel.textContent = title.substring(0, 18);
+
+  if (title.length > 24) lcdText.classList.add('scrolling');
+  else                    lcdText.classList.remove('scrolling');
+
+  audio.load();
+  if (andPlay) audio.play().then(() => setMode('PLAY')).catch(() => {});
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PLAYER — controls
+═══════════════════════════════════════════════════════════════ */
+function togglePlay() {
+  if (!audio.src || !playlist.length) return;
+  if (isPlaying) { audio.pause(); setMode('PAUSE'); }
+  else           { audio.play(); setMode('PLAY');   }
+}
+
+function stopAudio() {
+  audio.pause();
+  audio.currentTime = 0;
+  setMode('STOP');
+}
+
+function nextTrack() {
+  if (!playlist.length) return;
+  prepareTrack((currentIndex + 1) % playlist.length, true);
+}
+
+function prevTrack() {
+  if (!playlist.length) return;
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  prepareTrack((currentIndex - 1 + playlist.length) % playlist.length, true);
+}
+
+function seekAudio(val) {
+  if (audio.duration) audio.currentTime = (val / 100) * audio.duration;
+  updateSliderFill(progressBar, val);
+}
+
+audio.volume = 0.8;
+function setVolume(val) {
+  audio.volume = val / 100;
+  volumeVal.textContent = val;
+  updateSliderFill(volumeBar, val);
+  document.getElementById('volIcon').textContent =
+    val > 50 ? '🔊' : val > 10 ? '🔉' : '🔈';
+}
+
+function updateSliderFill(el, val) {
+  el.style.setProperty('--val', val + '%');
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MODE STATE MACHINE
+   Reels use .playing / .playing-slow which hook into
+   @keyframes rotate with transform-origin: center center.
+═══════════════════════════════════════════════════════════════ */
+function setMode(mode) {
+  if (mode === 'PLAY') {
+    isPlaying = true;
+    playIcon.textContent = '⏸';
+    lcdMode.textContent  = '▶ PLAY';
+    led.classList.add('active');
+    reelLeft.className  = 'reel playing';
+    reelRight.className = 'reel playing-slow';
+  } else if (mode === 'PAUSE') {
+    isPlaying = false;
+    playIcon.textContent = '▶';
+    lcdMode.textContent  = '⏸ PAUSE';
+    led.classList.remove('active');
+    reelLeft.className  = 'reel';
+    reelRight.className = 'reel';
+  } else if (mode === 'STOP') {
+    isPlaying = false;
+    playIcon.textContent = '▶';
+    lcdMode.textContent  = '■ STOP';
+    led.classList.remove('active');
+    reelLeft.className  = 'reel';
+    reelRight.className = 'reel';
+    progressBar.value = 0;
+    updateSliderFill(progressBar, 0);
+    progressVal.textContent = '0%';
+    lcdTime.textContent = '00:00';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   AUDIO EVENTS
+═══════════════════════════════════════════════════════════════ */
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration) return;
+  const pct = (audio.currentTime / audio.duration) * 100;
+  progressBar.value = pct;
+  updateSliderFill(progressBar, pct.toFixed(1));
+  progressVal.textContent = Math.round(pct) + '%';
+  const m = Math.floor(audio.currentTime / 60).toString().padStart(2, '0');
+  const s = Math.floor(audio.currentTime % 60).toString().padStart(2, '0');
+  lcdTime.textContent = `${m}:${s}`;
+
+  // Dynamic reel speed: source reel accelerates as tape runs out
+  if (isPlaying) {
+    reelLeft.style.animationDuration  = (1.2 + (pct / 100) * 1.8).toFixed(2) + 's';
+    reelRight.style.animationDuration = (2.6 - (pct / 100) * 1.2).toFixed(2) + 's';
+  }
+});
+
+audio.addEventListener('ended',  nextTrack);
+audio.addEventListener('play',   () => { if (!isPlaying) setMode('PLAY');  });
+audio.addEventListener('pause',  () => { if (isPlaying && !audio.ended) setMode('PAUSE'); });
+
+/* ═══════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════ */
+updateSliderFill(volumeBar, 80);
+loadFromSupabase();
+</script>
+</body>
+</html>
